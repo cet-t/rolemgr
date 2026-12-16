@@ -2,38 +2,43 @@ import type {
   GuildMember,
   Message,
   MessageReaction,
+  PartialMessage,
   PartialMessageReaction,
   PartialUser,
   User,
 } from "discord.js";
 
-const pinned_msg_id = process.env.PINNED_MESSAGE_ID;
-const target_guild_id = process.env.TARGET_GUILD_ID;
+const TARGET_MESSAGE_ID = process.env.TARGET_MESSAGE_ID;
 
 // {
-//   <EMOJI0_ID>: <ROLE0_ID>,
-//   <EMOJI1_ID>: <ROLE1_ID>,
-//   <EMOJI2_ID>: <ROLE2_ID>,
+//   "<EMOJI0_ID>": "<ROLE0_ID>",
+//   "<EMOJI1_ID>": "<ROLE1_ID>",
+//   "<EMOJI2_ID>": "<ROLE2_ID>",
 // }
-const roles_raw = process.env.ROLES_MAP || "{}";
-const roles: Map<string, string> = new Map(
-  Object.entries(JSON.parse(roles_raw)),
+const ROLES: Map<string, string> = new Map(
+  Object.entries(JSON.parse(process.env.ROLES_MAP || "{}")),
 );
 
-const loaded = Boolean(pinned_msg_id) && target_guild_id && roles.size > 0;
+const loaded = Boolean(TARGET_MESSAGE_ID) && ROLES.size > 0;
 if (!loaded) {
   process.exit(1);
 }
 
-export function get_emoji_ids(): MapIterator<string> {
-  return roles.keys();
+export function getEmojiIds(): MapIterator<string> {
+  return ROLES.keys();
 }
 
-export function is_target_message(msg: Message): boolean {
-  return pinned_msg_id === msg.id;
+export async function isTargetMessage(
+  msg: Message | PartialMessage,
+): Promise<boolean> {
+  if (msg.partial) {
+    await msg.fetch();
+  }
+
+  return TARGET_MESSAGE_ID === msg.id;
 }
 
-export async function fetch_member(
+export async function fetchMember(
   reaction: MessageReaction | PartialMessageReaction,
   user: User | PartialUser,
 ): Promise<GuildMember | null> {
@@ -56,13 +61,13 @@ export async function fetch_member(
   return null;
 }
 
-export function reaction_to_role(
+export function getRoleId(
   reaction: MessageReaction | PartialMessageReaction,
 ): string | null {
-  const emoji_id = reaction.emoji.id;
-  if (!emoji_id) {
+  const emojiId = reaction.emoji.id;
+  if (!emojiId) {
     return null;
   }
 
-  return roles.get(emoji_id) || null;
+  return ROLES.get(emojiId) || null;
 }

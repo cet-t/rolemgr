@@ -6,20 +6,20 @@ import {
   Partials,
   TextChannel,
 } from "discord.js";
-import { fetch_member, get_emoji_ids, reaction_to_role } from "./helpers.ts";
+import {
+  fetchMember,
+  getEmojiIds,
+  getRoleId,
+  isTargetMessage,
+} from "./helpers.ts";
 
-const token = process.env.DISCORD_TOKEN;
-const visitor_role_id = process.env.VISITOR_ROLE_ID;
-const target_guild_id = process.env.TARGET_GUILD_ID;
-const target_channel_id = process.env.TARGET_CHANNEL_ID;
-const target_message_id = process.env.PINNED_MESSAGE_ID;
+const TOKEN = process.env.DISCORD_TOKEN;
+const VISITOR_ROLE_ID = process.env.VISITOR_ROLE_ID;
+const TARGET_CHANNEL_ID = process.env.TARGET_CHANNEL_ID;
+const TARGET_MESSAGE_ID = process.env.TARGET_MESSAGE_ID;
 
 const loaded =
-  token &&
-  visitor_role_id &&
-  target_guild_id &&
-  target_channel_id &&
-  target_message_id;
+  TOKEN && VISITOR_ROLE_ID && TARGET_CHANNEL_ID && TARGET_MESSAGE_ID;
 if (!loaded) {
   process.exit(1);
 }
@@ -38,48 +38,53 @@ const client = new Client({
 });
 
 client.once(Events.ClientReady, async (client) => {
-  const channel = await client.channels.fetch(target_channel_id);
+  const channel = await client.channels.fetch(TARGET_CHANNEL_ID);
   if (!channel) {
     return;
   }
 
-  const t_ch = (await channel.fetch()) as TextChannel;
-  const msg = await t_ch.messages.fetch(target_message_id);
-  console.log(`message: ${msg.content}`);
+  const textChannel = (await channel.fetch()) as TextChannel;
+  const message = await textChannel.messages.fetch(TARGET_MESSAGE_ID);
 
-  get_emoji_ids()
-    .map((id) => msg.guild.emojis.cache.get(id))
-    .forEach(async (id) => {
-      if (!id) {
-        console.log("failed to fetch emoji");
-        return;
-      }
-      await msg.react(id);
-    });
+  const emojiIds = getEmojiIds().map((id) =>
+    message.guild.emojis.cache.get(id),
+  );
+
+  emojiIds.forEach(async (id) => {
+    if (id) {
+      await message.react(id);
+    }
+  });
 });
 
 client.on(Events.MessageReactionAdd, async (reaction, user) => {
-  const member = await fetch_member(reaction, user);
-  if (member) {
-    const role_id = reaction_to_role(reaction);
-    if (role_id) {
-      await member.roles.add(role_id);
-    }
+  const isTarget = await isTargetMessage(reaction.message);
+  if (!isTarget) {
+    return;
+  }
+
+  const member = await fetchMember(reaction, user);
+  const roleId = getRoleId(reaction);
+  if (member && roleId) {
+    await member.roles.add(roleId);
   }
 });
 
 client.on(Events.MessageReactionRemove, async (reaction, user) => {
-  const member = await fetch_member(reaction, user);
-  if (member) {
-    const role_id = reaction_to_role(reaction);
-    if (role_id) {
-      await member.roles.remove(role_id);
-    }
+  const isTarget = await isTargetMessage(reaction.message);
+  if (!isTarget) {
+    return;
+  }
+
+  const member = await fetchMember(reaction, user);
+  const roleId = getRoleId(reaction);
+  if (member && roleId) {
+    await member.roles.remove(roleId);
   }
 });
 
 client.on(Events.GuildMemberAdd, async (member) => {
-  await member.roles.add(visitor_role_id);
+  await member.roles.add(VISITOR_ROLE_ID);
 });
 
-await client.login(token);
+await client.login(TOKEN);
