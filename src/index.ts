@@ -46,14 +46,12 @@ client.once(Events.ClientReady, async (client) => {
   const textChannel = (await channel.fetch()) as TextChannel;
   const message = await textChannel.messages.fetch(TARGET_MESSAGE_ID);
 
-  const emojiIds = getEmojiIds().map((id) =>
-    message.guild.emojis.cache.get(id),
-  );
+  const emojiIds = getEmojiIds()
+    .map((id) => message.guild.emojis.cache.get(id))
+    .filter((id) => id !== undefined);
 
   emojiIds.forEach(async (id) => {
-    if (id) {
-      await message.react(id);
-    }
+    await message.react(id);
   });
 });
 
